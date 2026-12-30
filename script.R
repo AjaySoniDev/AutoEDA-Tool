@@ -310,6 +310,7 @@ ui<-fluidPage(
 )
 
 server<-function(input,output,session){
+  uploaded_data <- reactiveVal(NULL)
   
   output$dynamic_content <- renderUI({
     if(is.null(input$CSV)) {
@@ -334,6 +335,7 @@ server<-function(input,output,session){
   observeEvent(input$start,{
     req(input$CSV)
     data<-read.csv(input$CSV$datapath)
+    uploaded_data(data)
     
     output$dynamic_content <- renderUI({
       tagList(
@@ -464,100 +466,100 @@ server<-function(input,output,session){
         }
       )
     })
-    
-    # Plotting Logic
-    if("Plotting (Necessary)" %in% input$eda_options) {
-      observeEvent(input$plot,{
-        output$plot_ui<-renderUI({
-          tagList(
-            fluidRow(
-              column(6, 
-                     div(class="plot-container",
-                         h4(paste("Histogram of", input$feature1)),
-                         plotOutput("hist_plot")
-                     )
-              ),
-              column(6,
-                     div(class="plot-container", 
-                         h4(paste("Scatter Plot:", input$feature2_x, "vs", input$feature2_y)),
-                         plotOutput("scatter_plot")
-                     )
-              )
-            )
+  })
+  
+  # Plotting Logic
+  observeEvent(input$plot,{
+    data <- uploaded_data()
+    req(data, input$feature1, input$feature2_x, input$feature2_y)
+    output$plot_ui<-renderUI({
+      tagList(
+        fluidRow(
+          column(6, 
+                 div(class="plot-container",
+                     h4(paste("Histogram of", input$feature1)),
+                     plotOutput("hist_plot")
+                 )
+          ),
+          column(6,
+                 div(class="plot-container", 
+                     h4(paste("Scatter Plot:", input$feature2_x, "vs", input$feature2_y)),
+                     plotOutput("scatter_plot")
+                 )
           )
-        })
-        
-        output$hist_plot<-renderPlot({
-          hist(data[[input$feature1]],
-               main="",
-               xlab=input$feature1,
-               col="skyblue", border="white",
-               breaks=20)
-        })
-        
-        output$scatter_plot<-renderPlot({
-          plot(data[[input$feature2_x]], data[[input$feature2_y]],
-               main="",
-               xlab=input$feature2_x,
-               ylab=input$feature2_y,
-               pch=19, col="darkgreen")
-        })
-      })
-    }
+        )
+      )
+    })
     
-    # Summary Logic
-    if("Summarizing Data" %in% input$eda_options) {
-      observeEvent(input$summarize,{
-        output$summary_show<-renderTable({
-          summary_fn(data, input$selected_features)
-        })
-      })
-    }
+    output$hist_plot<-renderPlot({
+      hist(data[[input$feature1]],
+           main="",
+           xlab=input$feature1,
+           col="skyblue", border="white",
+           breaks=20)
+    })
     
-    # Outlier Logic
-    if("Identifying Outliers" %in% input$eda_options) {
-      observeEvent(input$detect_outliers,{
-        output$outlier_count<-renderUI({
-          outliers<-total_outlier(data, input$outlier_feature)
-          tagList(
-            div(class="result-box",
-                h4("Outlier Summary"),
-                p(paste("Total outliers in", input$outlier_feature, ":", outliers)),
-                plotOutput("outlier_plot")
-            )
-          )
-        })
-        
-        output$outlier_plot<-renderPlot({
-          outlier_fn(data, input$outlier_feature)
-        })
-      })
-    }
+    output$scatter_plot<-renderPlot({
+      plot(data[[input$feature2_x]], data[[input$feature2_y]],
+           main="",
+           xlab=input$feature2_x,
+           ylab=input$feature2_y,
+           pch=19, col="darkgreen")
+    })
+  })
+  
+  # Summary Logic
+  observeEvent(input$summarize,{
+    data <- uploaded_data()
+    req(data, input$selected_features)
+    output$summary_show<-renderTable({
+      summary_fn(data, input$selected_features)
+    })
+  })
+  
+  # Outlier Logic
+  observeEvent(input$detect_outliers,{
+    data <- uploaded_data()
+    req(data, input$outlier_feature)
+    output$outlier_count<-renderUI({
+      outliers<-total_outlier(data, input$outlier_feature)
+      tagList(
+        div(class="result-box",
+            h4("Outlier Summary"),
+            p(paste("Total outliers in", input$outlier_feature, ":", outliers)),
+            plotOutput("outlier_plot")
+        )
+      )
+    })
     
-    # Data Types Logic
-    if("Data Types" %in% input$eda_options) {
-      output$table<-renderTable({
-        data_fn(data)
-      })
-    }
-    
-    # Correlation Logic
-    if("Correlation Analysis" %in% input$eda_options) {
-      observeEvent(input$calc_correlation,{
-        output$correlation_result<-renderTable({
-          correlation_fn(data, input$feature_corr1, input$feature_corr2)
-        })
-      })
-    }
-    
-    # Distribution Logic
-    if("Data Distributions" %in% input$eda_options) {
-      observeEvent(input$distribution_btn,{
-        output$dist_plot<-renderPlot({
-          dist_fn(data, input$distribution_feature)
-        })
-      })
-    }
+    output$outlier_plot<-renderPlot({
+      outlier_fn(data, input$outlier_feature)
+    })
+  })
+  
+  # Data Types Logic
+  output$table<-renderTable({
+    data <- uploaded_data()
+    req(data)
+    data_fn(data)
+  })
+  
+  # Correlation Logic
+  observeEvent(input$calc_correlation,{
+    data <- uploaded_data()
+    req(data, input$feature_corr1, input$feature_corr2)
+    output$correlation_result<-renderTable({
+      correlation_fn(data, input$feature_corr1, input$feature_corr2)
+    })
+  })
+  
+  # Distribution Logic
+  observeEvent(input$distribution_btn,{
+    data <- uploaded_data()
+    req(data, input$distribution_feature)
+    output$dist_plot<-renderPlot({
+      dist_fn(data, input$distribution_feature)
+    })
   })
   
   observeEvent(input$reload, {
